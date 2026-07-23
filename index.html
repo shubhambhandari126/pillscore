@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PillScore: is this molecule a good drug?</title>
+<style>
+  :root{
+    --bg:#F4FCFB; --card:#ffffff; --panel:#eef4f4; --ink:#243C4C; --muted:#698696; --faint:#9aabb0;
+    --line:#dbe6e6; --line2:#c7d5d6;
+    --blue:#5289AD; --blue2:#6f9fbf; --bluehover:#46769a; --navy:#243C4C; --bluesoft:#e6eef4; --blueborder:#bcd3df;
+    --shadow:0 1px 2px rgba(36,60,76,.05),0 8px 26px rgba(36,60,76,.08);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:900px;margin:0 auto;padding:34px 20px 70px}
+
+  .brand{display:flex;align-items:center;gap:11px;margin-bottom:6px}
+  .logo{width:38px;height:38px;border-radius:11px;background:var(--blue);
+    display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;box-shadow:0 6px 18px rgba(82,137,173,.35)}
+  .brand h1{font-size:24px;margin:0;letter-spacing:-.4px;color:var(--ink)}
+  .tagline{color:var(--muted);font-size:15.5px;margin:0 0 20px 49px}
+  @media(max-width:560px){.tagline{margin-left:0}}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin-bottom:16px;box-shadow:var(--shadow)}
+  .explain{background:var(--bluesoft);border:1px solid var(--blueborder);color:#2f4b5c;font-size:14.5px}
+  .explain b{color:var(--navy)}
+
+  label{font-weight:600;font-size:13.5px;display:block;margin-bottom:8px;color:var(--ink)}
+  .inrow{display:flex;gap:10px;flex-wrap:wrap}
+  .field{flex:1;min-width:230px}
+  input[type=text]{width:100%;padding:13px 15px;border:1.5px solid var(--line2);border-radius:12px;font-size:15px;
+    font-family:ui-monospace,Menlo,Consolas,monospace;transition:border-color .15s,box-shadow .15s;background:#fbfdfd;color:var(--ink)}
+  input[type=text]::placeholder{color:#9aabb0}
+  input[type=text]:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 4px rgba(82,137,173,.18)}
+  .go{border:0;border-radius:12px;padding:13px 24px;font-size:15px;font-weight:650;cursor:pointer;color:#fff;
+    background:var(--blue);box-shadow:0 4px 14px rgba(82,137,173,.32);transition:transform .08s,background .15s;white-space:nowrap}
+  .go:hover{transform:translateY(-1px);background:var(--bluehover)} .go:active{transform:translateY(0)} .go:disabled{opacity:.6;cursor:wait}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:7px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  .grouplabel{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--faint);font-weight:700;margin:14px 0 7px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line2);background:#fbfdfd;border-radius:999px;padding:7px 14px;font-size:13px;cursor:pointer;transition:.12s;color:var(--muted)}
+  .chip:hover{background:var(--bluesoft);border-color:var(--blueborder);color:var(--bluehover)}
+  .hint{color:var(--muted);font-size:13px;margin-top:10px}
+  .err{background:#fbfdfd;border:1px solid var(--navy);color:var(--navy);border-radius:12px;padding:12px 15px;margin-top:12px;display:none;font-size:14px}
+
+  #out{display:none;animation:fade .3s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .verdict{border-radius:18px;padding:20px 22px;margin-bottom:16px;border:1.5px solid;display:flex;gap:16px;align-items:flex-start}
+  .vico{width:46px;height:46px;border-radius:13px;flex:none;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800}
+  .verdict h2{margin:0 0 3px;font-size:20px;letter-spacing:-.3px}
+  .verdict p{margin:0;font-size:14px;opacity:.92}
+  .vdots{margin-top:9px;display:flex;gap:6px;align-items:center;font-size:12.5px}
+  .vdot{width:11px;height:11px;border-radius:50%}
+  .v-good{background:var(--bluesoft);border-color:var(--blueborder);color:var(--navy)}.v-good .vico{background:var(--blue);color:#fff}
+  .v-mid{background:#fbfdfd;border-color:var(--blue);color:var(--navy)}.v-mid .vico{background:var(--bluesoft);color:var(--blue)}
+  .v-bad{background:#eef1f3;border-color:var(--navy);color:var(--navy)}.v-bad .vico{background:var(--navy);color:#fff}
+
+  .split{display:grid;grid-template-columns:280px 1fr;gap:18px}
+  @media(max-width:640px){.split{grid-template-columns:1fr}}
+  .sectitle{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--faint);margin:0 0 11px}
+  .mol{display:flex;align-items:center;justify-content:center;min-height:240px;background:#ffffff;border:1px solid var(--line2);border-radius:14px;padding:10px}
+  .mol svg{max-width:100%;height:auto}
+  .formula{text-align:center;margin-top:10px;font-size:13px;color:var(--muted)}
+  .formula b{color:var(--ink)}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  @media(max-width:420px){.grid{grid-template-columns:1fr}}
+  .prop{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 13px}
+  .prop .top{display:flex;justify-content:space-between;align-items:center}
+  .prop .k{font-size:12px;color:var(--muted);font-weight:600}
+  .dot{width:9px;height:9px;border-radius:50%}
+  .prop .val{font-size:20px;font-weight:750;margin-top:3px;letter-spacing:-.3px;color:var(--ink)}
+  .prop .note{font-size:11.5px;color:var(--faint);margin-top:1px}
+
+  table{width:100%;border-collapse:collapse;margin-top:2px}
+  th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink)}
+  th{color:var(--faint);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+  tr:last-child td{border-bottom:0}
+  .pill{display:inline-block;padding:3px 12px;border-radius:999px;font-size:12px;font-weight:700}
+  .pill.ok{background:var(--blue);color:#fff}
+  .pill.no{background:var(--navy);color:#fff}
+  .pill.warn{background:transparent;border:1px solid var(--muted);color:var(--muted)}
+  .lipnote{color:var(--muted);font-size:13px;margin-top:12px}
+
+  .hrow{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .clear{background:var(--panel);border:1px solid var(--line2);color:var(--muted);border-radius:9px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer}
+  .clear:hover{background:#e2ebeb}
+  .foot{color:var(--faint);font-size:12.5px;margin-top:22px;line-height:1.65}
+  .foot b{color:var(--muted)}
+
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+  @media(max-width:560px){.steps{grid-template-columns:1fr}}
+  .step{background:#ffffff;border:1px solid var(--blueborder);border-radius:13px;padding:13px 14px}
+  .step .n{width:24px;height:24px;border-radius:8px;background:var(--blue);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+  .step h4{margin:0 0 3px;font-size:14px;color:var(--ink)}
+  .step p{margin:0;font-size:12.8px;color:var(--muted);line-height:1.5}
+  .learn{margin-top:14px}
+  .tag{font-size:12.5px;background:#ffffff;border:1px solid var(--blueborder);color:var(--navy);border-radius:8px;padding:6px 12px;font-weight:600;display:inline-block}
+  .admet{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+  @media(max-width:600px){.admet{grid-template-columns:1fr 1fr}}
+  .aitem{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+  .aitem .lbl{display:flex;align-items:center;gap:7px;font-weight:750;font-size:15px;color:var(--ink)}
+  .aitem .msg{font-size:11.5px;color:var(--faint);margin-top:6px;line-height:1.4}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <div class="logo">&#9883;</div>
+    <h1>PillScore</h1>
+  </div>
+  <p class="tagline">Is this molecule a good drug? Paste a structure and get a plain-English report card.</p>
+
+  <div class="card explain">
+    Not every molecule can become a medicine. Even one that perfectly attacks a disease often can't be absorbed, is too unstable, or is toxic. Scientists used to spend years and millions finding this out in the lab. <b>PillScore lets you screen a molecule in seconds</b>, right in your browser, to see whether it even stands a chance as an oral drug.
+    <div class="steps">
+      <div class="step"><div class="n">1</div><h4>Enter a molecule</h4><p>Type a common name (like <i>ibuprofen</i>) or paste a <b>SMILES</b> string, a text way of writing a molecule. Or just tap an example below.</p></div>
+      <div class="step"><div class="n">2</div><h4>Get the report card</h4><p>See its structure, key properties, and a check against <b>Lipinski's Rule of 5</b>, the classic "can this be a pill?" test, with a clear verdict.</p></div>
+      <div class="step"><div class="n">3</div><h4>Learn what's lagging</h4><p>Each property is flagged good or concerning, so you can see exactly why a molecule is (or isn't) drug-like, and compare approved drugs against failed ones.</p></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <label for="smi">Enter a molecule</label>
+    <div class="inrow">
+      <div class="field"><input id="smi" type="text" placeholder="SMILES  (e.g. CC(=O)OC1=CC=CC=C1C(=O)O)  or a name like ibuprofen" /></div>
+      <button class="go" id="goBtn" onclick="run()">Check it</button>
+    </div>
+    <div class="grouplabel">Approved drugs</div>
+    <div class="chips" id="chipsA"></div>
+    <div class="grouplabel">Rule-breakers &amp; failed candidates</div>
+    <div class="chips" id="chipsB"></div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div id="out">
+    <div class="verdict" id="verdict"></div>
+    <div class="card">
+      <div class="split">
+        <div>
+          <div class="sectitle">Structure</div>
+          <div class="mol" id="mol"></div>
+          <div class="formula" id="formula"></div>
+        </div>
+        <div>
+          <div class="sectitle">Key properties</div>
+          <div class="grid" id="props"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sectitle">Lipinski's Rule of 5: can it be an oral pill?</div>
+      <table id="lip"></table>
+      <div class="lipnote" id="lipnote"></div>
+    </div>
+    <div class="card">
+      <div class="sectitle">Beyond Lipinski: oral bioavailability (Veber)</div>
+      <table id="veber"></table>
+    </div>
+    <div class="card">
+      <div class="sectitle">ADMET profile</div>
+      <div class="admet" id="admet"></div>
+      <p class="hint" style="margin-top:14px">Absorption and distribution are estimated here from the molecule's physicochemical properties. Metabolism, excretion, and toxicity need trained ML models, so PillScore does not fake them. For those, run the full analysis on ADMETlab (it opens with your molecule copied, ready to paste):</p>
+      <button class="go" style="margin-top:2px" onclick="openADMETlab()">Run full ADMET on ADMETlab</button>
+      <span class="hint" id="copyNote" style="margin-left:10px"></span>
+    </div>
+  </div>
+
+  <div class="card" id="historyCard" style="display:none">
+    <div class="hrow">
+      <div class="sectitle" style="margin:0">Your search history</div>
+      <button class="clear" onclick="clearHistory()">Clear</button>
+    </div>
+    <div class="hint" style="margin:0 0 8px">Every molecule you check and how it scored, saved on this device.</div>
+    <table><thead><tr><th>Molecule</th><th>MW</th><th>logP</th><th>Violations</th><th>Verdict</th></tr></thead><tbody id="historyBody"></tbody></table>
+  </div>
+
+  <div class="foot">
+    <b>How to read it.</b> A molecule doesn't need to be perfect. Even approved drugs break a rule or two (Lipinski allows one violation). What matters is no severe dealbreakers and a workable balance; a chemist optimizes the rest.<br><br>
+    <b>What it can't see.</b> This checks physicochemical drug-likeness only, <b>not toxicity, metabolism, or efficacy</b>. Many drugs pass this check and still fail in trials (try Atabecestat: it passes here but was halted in Phase 2 for liver toxicity). Treat it as a fast first filter, not a verdict on whether a molecule is a safe, working drug.<br><br>
+    Built with OpenChemLib (in-browser cheminformatics).
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/openchemlib@8.21.0/dist/openchemlib-full.min.js" onerror="loadFallback()"></script>
+<script>
+function loadFallback(){var s=document.createElement('script');s.src="https://unpkg.com/openchemlib@8.21.0/dist/openchemlib-full.min.js";document.head.appendChild(s);}
+function waitForOCL(ms){return new Promise((res,rej)=>{const t0=Date.now();(function c(){if(typeof OCL!=='undefined')return res();if(Date.now()-t0>ms)return rej();setTimeout(c,250);})();});}
+
+const DB = {
+  "aspirin":"CC(=O)OC1=CC=CC=C1C(=O)O",
+  "caffeine":"CN1C=NC2=C1C(=O)N(C(=O)N2C)C",
+  "ibuprofen":"CC(C)CC1=CC=C(C=C1)C(C)C(=O)O",
+  "paracetamol":"CC(=O)NC1=CC=C(C=C1)O",
+  "acetaminophen":"CC(=O)NC1=CC=C(C=C1)O",
+  "atorvastatin":"CC(C)c1c(C(=O)Nc2ccccc2)c(-c2ccccc2)c(-c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)O",
+  "lipitor":"CC(C)c1c(C(=O)Nc2ccccc2)c(-c2ccccc2)c(-c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)O",
+  "sildenafil":"CCCC1=NN(C2=C1N=C(NC2=O)C3=C(C=CC(=C3)S(=O)(=O)N4CCN(CC4)C)OCC)C",
+  "viagra":"CCCC1=NN(C2=C1N=C(NC2=O)C3=C(C=CC(=C3)S(=O)(=O)N4CCN(CC4)C)OCC)C",
+  "cyclosporine":"CCC1C(=O)N(CC(=O)N(C(C(=O)NC(C(=O)N(C(C(=O)NC(C(=O)NC(C(=O)N(C(C(=O)N(C(C(=O)N(C(C(=O)N(C(C(=O)N1)C(C(C)CC=CC)O)C)C(C)C)C)CC(C)C)C)CC(C)C)C)C)C)CC(C)C)C)C(C)C)CC(C)C)C)C",
+  "torcetrapib":"CCC1CC(C2=C(N1C(=O)OCC)C=CC(=C2)C(F)(F)F)N(CC3=CC(=CC(=C3)C(F)(F)F)C(F)(F)F)C(=O)OC",
+  "semagacestat":"CC(C)C(C(=O)NC(C)C(=O)NC1C2=CC=CC=C2CCN(C1=O)C)O",
+  "atabecestat":"CC1(C=CSC(=N1)N)C2=C(C=CC(=C2)NC(=O)C3=NC=C(C=C3)C#N)F",
+  "bia 10-2474":"CN(C1CCCCC1)C(=O)N2C=C(N=C2)C3=C[N+](=CC=C3)[O-]",
+  "bia102474":"CN(C1CCCCC1)C(=O)N2C=C(N=C2)C3=C[N+](=CC=C3)[O-]"
+};
+const chipsA=[["Aspirin","aspirin"],["Ibuprofen","ibuprofen"],["Caffeine","caffeine"],["Sildenafil (Viagra)","sildenafil"]];
+const chipsB=[["Atorvastatin (big)","atorvastatin"],["Cyclosporine (breaks all rules)","cyclosporine"],["Torcetrapib (failed Phase 3)","torcetrapib"],["Atabecestat (halted Phase 2)","atabecestat"],["BIA 10-2474 (Phase 1 disaster)","bia 10-2474"]];
+function mkChips(arr,el){arr.forEach(([label,key])=>{const c=document.createElement('span');c.className='chip';c.textContent=label;c.onclick=()=>{document.getElementById('smi').value=key;run();};document.getElementById(el).appendChild(c);});}
+mkChips(chipsA,'chipsA'); mkChips(chipsB,'chipsB');
+
+function showErr(m){const e=document.getElementById('err');e.style.display='block';e.textContent=m;}
+function clearErr(){document.getElementById('err').style.display='none';}
+function setLoading(on){const b=document.getElementById('goBtn');b.disabled=on;b.innerHTML=on?'<span class="spin"></span>Checking':'Check it';}
+
+async function resolveName(q){
+  const key=q.trim().toLowerCase();
+  if(DB[key]) return DB[key];
+  if(/[=#\[\]()@]/.test(q)) return q;
+  try{
+    const url="https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/"+encodeURIComponent(q)+"/property/ConnectivitySMILES,SMILES/JSON";
+    const r=await fetch(url); if(!r.ok) throw 0;
+    const p=(await r.json()).PropertyTable.Properties[0];
+    return p.ConnectivitySMILES||p.SMILES||p.CanonicalSMILES||q;
+  }catch(e){ return q; }
+}
+function statusDot(kind){const c=kind==='ok'?'var(--blue)':'var(--muted)';return `<span class="dot" style="background:${c}"></span>`;}
+function stMW(v){return v<=500?'ok':v<=600?'warn':'bad';}
+function stLogP(v){return (v>=-0.4&&v<=5)?'ok':(v>5&&v<=6)?'warn':'bad';}
+function stCount(v,max){return v<=max?'ok':'bad';}
+function stSoft(v,max){return v<=max?'ok':'warn';}
+
+async function run(){
+  clearErr();
+  const raw=document.getElementById('smi').value.trim();
+  if(!raw){showErr("Type a SMILES string or a molecule name first.");return;}
+  setLoading(true);
+  if(typeof OCL==='undefined'){
+    showErr("Loading the chemistry library (a few seconds on first load).");
+    try{await waitForOCL(20000);clearErr();}catch(e){showErr("Couldn't load the chemistry library. Check your connection and refresh.");setLoading(false);return;}
+  }
+  const smi=await resolveName(raw);
+  const wasName = !/[=#\[\]()@]/.test(raw) && !DB[raw.trim().toLowerCase()];
+  let mol;
+  try{mol=OCL.Molecule.fromSmiles(smi);}catch(e){mol=null;}
+  if(!mol||mol.getAllAtoms()===0){
+    if(wasName && smi===raw){ showErr('Couldn\'t find "'+raw+'". Name search works when the app is hosted online; running as a local file it is limited, so use a built-in example or paste a SMILES string.'); }
+    else { showErr("Couldn't read that as a molecule. Check the SMILES, or try a name like 'aspirin'."); }
+    setLoading(false); return;
+  }
+
+  const p=new OCL.MoleculeProperties(mol), mf=mol.getMolecularFormula();
+  const mw=mf.relativeWeight,logP=p.logP,hbd=p.donorCount,hba=p.acceptorCount,rot=p.rotatableBondCount,tpsa=p.polarSurfaceArea,logS=p.logS;
+
+  try{document.getElementById('mol').innerHTML=mol.toSVG(280,240,undefined,{suppressChiralText:true});}catch(e){document.getElementById('mol').textContent="(preview unavailable)";}
+  document.getElementById('formula').innerHTML="<b>"+mf.formula+"</b>, "+mw.toFixed(1)+" g/mol";
+
+  const props=[
+    ["Molecular weight (Absorption)",mw.toFixed(1),"g/mol",stMW(mw),mw<=500?"good size for a pill":"heavy, may absorb poorly"],
+    ["logP, fat-solubility (Absorption/Distribution)",logP.toFixed(2),"",stLogP(logP),(logP>=-0.4&&logP<=5)?"nicely balanced":(logP>5?"too greasy":"too water-loving")],
+    ["H-bond donors (Absorption)",hbd,"",stCount(hbd,5),hbd<=5?"within range":"too many"],
+    ["H-bond acceptors (Absorption)",hba,"",stCount(hba,10),hba<=10?"within range":"too many"],
+    ["Rotatable bonds (Absorption)",rot,"",stSoft(rot,10),rot<=10?"flexible, ok":"too floppy"],
+    ["Polar surface area (Absorption/Distribution)",tpsa.toFixed(0),"A^2",stSoft(tpsa,140),tpsa<=140?"can cross membranes":"may not absorb"]
+  ];
+  document.getElementById('props').innerHTML=props.map(x=>
+    `<div class="prop"><div class="top"><span class="k">${x[0]}</span>${statusDot(x[3])}</div><div class="val">${x[1]}<span style="font-size:12px;color:var(--faint);font-weight:600"> ${x[2]}</span></div><div class="note">${x[4]}</div></div>`).join('');
+
+  const rules=[["Molecular weight <= 500",mw<=500,mw.toFixed(1)],["logP <= 5",logP<=5,logP.toFixed(2)],["H-bond donors <= 5",hbd<=5,hbd],["H-bond acceptors <= 10",hba<=10,hba]];
+  const viol=rules.filter(r=>!r[1]).length;
+  document.getElementById('lip').innerHTML="<tr><th>Rule</th><th>Value</th><th>Result</th></tr>"+rules.map(r=>`<tr><td>${r[0]}</td><td>${r[2]}</td><td><span class="pill ${r[1]?'ok':'no'}">${r[1]?'PASS':'VIOLATION'}</span></td></tr>`).join('');
+  const vr=[["Rotatable bonds <= 10",rot<=10,rot],["Polar surface area <= 140 A^2",tpsa<=140,tpsa.toFixed(0)]];
+  document.getElementById('veber').innerHTML="<tr><th>Rule</th><th>Value</th><th>Result</th></tr>"+vr.map(r=>`<tr><td>${r[0]}</td><td>${r[2]}</td><td><span class="pill ${r[1]?'ok':'warn'}">${r[1]?'PASS':'CONCERN'}</span></td></tr>`).join('');
+
+  CURRENT_SMILES=smi;
+  renderADMET(mol,viol,logP,tpsa,logS);
+  const v=document.getElementById('verdict');let cls,ico,head,msg;
+  if(viol===0){cls='v-good';ico='&#10003;';head='Looks drug-like';msg='Passes all of Lipinski rules, a good physicochemical profile for an oral drug. (Still needs real toxicity and efficacy testing.)';}
+  else if(viol===1){cls='v-mid';ico='!';head='Borderline: one violation';msg='Breaks one Lipinski rule, which is actually allowed. Many approved oral drugs do. Worth a closer look, not a rejection.';}
+  else{cls='v-bad';ico='&#10007;';head='Poor oral drug-likeness';msg='Breaks '+viol+' Lipinski rules, likely hard to develop as an oral pill without redesign (injectable or special routes may still work).';}
+  const dots=[0,1,2,3].map(i=>`<span class="vdot" style="background:${i<(4-viol)?'currentColor':'rgba(36,60,76,.15)'}"></span>`).join('');
+  document.getElementById('lipnote').innerHTML="<b>"+viol+" of 4</b> rules violated. Lipinski rule of thumb: 1 or fewer violations means drug-like.";
+  v.className='verdict '+cls;
+  v.innerHTML=`<div class="vico">${ico}</div><div><h2>${head}</h2><p>${msg}</p><div class="vdots">${dots}<span style="margin-left:6px;opacity:.8">${4-viol}/4 rules passed</span></div></div>`;
+
+  addHistory(raw,mw,logP,viol,cls);
+  document.getElementById('out').style.display='block';
+  setLoading(false);
+}
+
+var CURRENT_SMILES="";
+function openADMETlab(){
+  try{navigator.clipboard.writeText(CURRENT_SMILES);document.getElementById('copyNote').textContent='SMILES copied. Paste it into ADMETlab.';}catch(e){}
+  window.open('https://admetlab3.scbdd.com/','_blank');
+}
+function admetDotColor(c){return c==='ok'?'var(--blue)':c==='warn'?'var(--muted)':c==='bad'?'var(--navy)':'var(--faint)';}
+function renderADMET(mol,viol,logP,tpsa,logS){
+  var aCls=viol===0?'ok':(viol===1?'warn':'bad');
+  var sol=logS>=-4?'well soluble':(logS>=-6?'moderately soluble':'poorly soluble');
+  var aMsg=(viol===0?'Good oral absorption':(viol===1?'One flag, likely absorbable':'Poor oral absorption'))+'; '+sol+' (logS '+logS.toFixed(1)+')';
+  var dCls='ok', dMsg='Likely reaches tissues';
+  if(logP>5){dCls='warn';dMsg='High logP, may accumulate in fat';}
+  if(tpsa>140){dMsg+='; unlikely to enter the brain';}else if(tpsa>90){dMsg+='; limited brain entry';}
+  var items=[
+    ['A','Absorption',aCls,aMsg],
+    ['D','Distribution',dCls,dMsg],
+    ['M','Metabolism','na','Needs a trained model. Run full ADMET below.'],
+    ['E','Excretion','na','Needs a clearance model. Run full ADMET below.'],
+    ['T','Toxicity','na','Needs a validated model. Run full ADMET below.']
+  ];
+  document.getElementById('admet').innerHTML=items.map(function(it){return '<div class="aitem"><div class="lbl"><span class="dot" style="background:'+admetDotColor(it[2])+'"></span>'+it[0]+' <span style="color:var(--muted);font-weight:600;font-size:12px">'+it[1]+'</span></div><div class="msg">'+it[3]+'</div></div>';}).join('');
+}
+let HISTORY=[];
+try{HISTORY=JSON.parse(localStorage.getItem('drugcheck_history')||'[]');}catch(e){HISTORY=[];}
+function saveHistory(){try{localStorage.setItem('drugcheck_history',JSON.stringify(HISTORY.slice(0,50)));}catch(e){}}
+function clearHistory(){HISTORY=[];saveHistory();renderHistory();}
+function verdictLabel(c){return c==='v-good'?'Drug-like':c==='v-mid'?'Borderline':'Poor';}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function addHistory(label,mw,logP,viol,cls){HISTORY.unshift({label:label.slice(0,40),mw,logP,viol,cls});HISTORY=HISTORY.slice(0,50);saveHistory();renderHistory();}
+function renderHistory(){
+  const card=document.getElementById('historyCard'),body=document.getElementById('historyBody');
+  if(!HISTORY.length){card.style.display='none';return;}
+  card.style.display='block';
+  body.innerHTML=HISTORY.map(h=>{const col=h.cls==='v-good'?'ok':h.cls==='v-mid'?'warn':'no';
+    return `<tr><td>${esc(h.label)}</td><td>${h.mw.toFixed(0)}</td><td>${h.logP.toFixed(1)}</td><td>${h.viol}</td><td><span class="pill ${col}">${verdictLabel(h.cls)}</span></td></tr>`;}).join('');
+}
+renderHistory();
+document.getElementById('smi').addEventListener('keydown',e=>{if(e.key==='Enter')run();});
+</script>
+</body>
+</html>
